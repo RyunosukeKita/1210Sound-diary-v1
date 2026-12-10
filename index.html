@@ -1,0 +1,2873 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>気分のサウンド日記 — 3D Sound &amp; Mood Grimoire</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500;600;700&family=Shippori+Mincho:wght@500;600;700&display=swap"
+    rel="stylesheet" />
+  <style>
+    /* =========================================================================
+       Fantasy Desk & Open Book Design Tokens
+       ========================================================================= */
+    :root {
+      --desk-bg: #1C1612;
+      --paper-light: #FCF8EE;
+      --paper-base: #F6EFE0;
+      --paper-edge: #EAE0CB;
+      --paper-line: rgba(139, 108, 76, 0.16);
+      --leather: #3A231B;
+      --leather-dark: #251510;
+      --gold: #D4AF6A;
+      --gold-dim: rgba(212, 175, 106, 0.4);
+      --ink: #2B2118;
+      --ink-muted: #6C5B4B;
+      --ink-faint: #9B8A78;
+      --accent: #B84A39;
+      --accent-hover: #9E3A2B;
+      --accent-soft: #F6E4DF;
+      --border: rgba(120, 92, 64, 0.2);
+      --border-strong: rgba(120, 92, 64, 0.36);
+      --danger: #A83232;
+      --danger-soft: #FAEAEA;
+      --font-sans: "Inter", "Noto Sans JP", -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-serif: "Shippori Mincho", "Cormorant Garamond", Georgia, serif;
+      --font-mono: "JetBrains Mono", ui-monospace, monospace;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-full: 9999px;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 50% 20%, rgba(212, 175, 106, 0.12) 0%, transparent 55%),
+        radial-gradient(circle at 15% 85%, rgba(184, 74, 57, 0.1) 0%, transparent 50%),
+        linear-gradient(160deg, #241B15 0%, #16110D 60%, #100C09 100%);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    button,
+    input,
+    select,
+    textarea {
+      font: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: none;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* =========================================================================
+       1. 3D Book Opening Intro Overlay
+       ========================================================================= */
+    .intro-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background:
+        radial-gradient(circle at 50% 48%, rgba(212, 175, 106, 0.16) 0%, rgba(28, 21, 16, 0.96) 55%, #0E0A08 100%);
+      perspective: 1800px;
+      transition: opacity 0.6s ease, transform 0.6s ease;
+      overflow: hidden;
+    }
+
+    .intro-overlay.fade-out {
+      opacity: 0;
+      transform: scale(1.04);
+      pointer-events: none;
+    }
+
+    /* Floating Magical Dust Motes */
+    .dust-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .dust-mote {
+      position: absolute;
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #FFE7A8 0%, rgba(212, 175, 106, 0) 70%);
+      opacity: 0;
+      animation: floatMote 4.5s ease-in-out infinite;
+    }
+
+    @keyframes floatMote {
+      0% {
+        transform: translateY(20px) scale(0.6);
+        opacity: 0;
+      }
+
+      35% {
+        opacity: 0.85;
+      }
+
+      70% {
+        opacity: 0.5;
+      }
+
+      100% {
+        transform: translateY(-70px) scale(1.1);
+        opacity: 0;
+      }
+    }
+
+    .book-3d-stage {
+      position: relative;
+      width: min(320px, 78vw);
+      height: min(430px, 62vh);
+      transform-style: preserve-3d;
+      transform: rotateX(12deg) rotateZ(-2deg);
+      transition: transform 1.2s cubic-bezier(0.22, 1, 0.36, 1);
+      cursor: pointer;
+    }
+
+    .book-3d-stage.opening {
+      transform: rotateX(4deg) rotateZ(0deg) translateX(22%);
+    }
+
+    .book-shadow {
+      position: absolute;
+      inset: 14px -18px -22px -18px;
+      background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.75) 0%, transparent 72%);
+      transform: translateZ(-24px);
+      filter: blur(12px);
+    }
+
+    /* Right Inside Page (Revealed when cover opens) */
+    .book-inside-right {
+      position: absolute;
+      inset: 6px 6px 6px 0;
+      border-radius: 4px 14px 14px 4px;
+      background:
+        linear-gradient(90deg, rgba(110, 80, 50, 0.22) 0%, transparent 14%),
+        linear-gradient(180deg, #FCF8EE 0%, #F4ECDA 100%);
+      border: 1px solid #D5C7AE;
+      box-shadow: inset -6px 0 12px rgba(90, 65, 40, 0.12), 8px 12px 28px rgba(0, 0, 0, 0.5);
+      transform: translateZ(-6px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 28px;
+      text-align: center;
+    }
+
+    .book-inside-glow {
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background: radial-gradient(circle at 20% 50%, rgba(255, 226, 158, 0.45), transparent 65%);
+      opacity: 0;
+      transition: opacity 0.9s ease 0.2s;
+    }
+
+    .book-3d-stage.opening .book-inside-glow {
+      opacity: 1;
+    }
+
+    /* 3D Front Cover */
+    .book-cover-front {
+      position: absolute;
+      inset: 0;
+      transform-origin: left center;
+      transform-style: preserve-3d;
+      transition: transform 1.4s cubic-bezier(0.32, 0.06, 0.2, 1);
+      border-radius: 6px 16px 16px 6px;
+    }
+
+    .book-3d-stage.opening .book-cover-front {
+      transform: rotateY(-165deg);
+    }
+
+    .cover-face-outer {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      border-radius: 6px 16px 16px 6px;
+      background:
+        linear-gradient(90deg, rgba(0, 0, 0, 0.45) 0%, rgba(255, 255, 255, 0.06) 5%, transparent 10%),
+        radial-gradient(circle at 35% 30%, #4E2F24 0%, #341E17 55%, #23130E 100%);
+      border: 1px solid rgba(212, 175, 106, 0.35);
+      box-shadow: 12px 18px 40px rgba(0, 0, 0, 0.65);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      color: var(--gold);
+    }
+
+    .cover-gold-frame {
+      width: 100%;
+      height: 100%;
+      border: 1.5px solid var(--gold-dim);
+      border-radius: 4px 10px 10px 4px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      position: relative;
+    }
+
+    .cover-gold-frame::before {
+      content: "";
+      position: absolute;
+      inset: 5px;
+      border: 1px solid rgba(212, 175, 106, 0.2);
+      border-radius: 2px 8px 8px 2px;
+      pointer-events: none;
+    }
+
+    .cover-face-inner {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      transform: rotateY(180deg);
+      border-radius: 16px 6px 6px 16px;
+      background:
+        linear-gradient(270deg, rgba(110, 80, 50, 0.22) 0%, transparent 14%),
+        linear-gradient(180deg, #FAF4E6 0%, #EFE4CE 100%);
+      border: 1px solid #D5C7AE;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      color: var(--ink-muted);
+      font-family: var(--font-serif);
+      font-size: 13px;
+    }
+
+    .intro-hint {
+      margin-top: 28px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      color: rgba(252, 248, 238, 0.55);
+      text-transform: uppercase;
+    }
+
+    /* =========================================================================
+       2. Open Book Workspace Spread
+       ========================================================================= */
+    .desk-wrapper {
+      min-height: 100vh;
+      padding: 16px 12px 32px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    @media (min-width: 768px) {
+      .desk-wrapper {
+        padding: 24px 24px 36px;
+      }
+    }
+
+    /* Leather Book Outer Binding */
+    .book-binding {
+      width: 100%;
+      max-width: 1220px;
+      background: linear-gradient(145deg, #43281F 0%, #2B1913 100%);
+      border-radius: 18px;
+      padding: 10px;
+      box-shadow:
+        0 30px 70px -15px rgba(0, 0, 0, 0.75),
+        0 0 0 1px rgba(212, 175, 106, 0.22),
+        inset 0 1px 1px rgba(255, 255, 255, 0.12);
+      position: relative;
+      animation: bookSettle 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    @keyframes bookSettle {
+      from {
+        opacity: 0;
+        transform: translateY(14px) scale(0.985);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    @media (min-width: 768px) {
+      .book-binding {
+        padding: 14px 16px;
+      }
+    }
+
+    /* Silk Bookmark Ribbon */
+    .bookmark-ribbon {
+      position: absolute;
+      top: -6px;
+      right: 48px;
+      width: 24px;
+      height: 52px;
+      background: linear-gradient(180deg, #B84A39 0%, #8E3224 100%);
+      clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%);
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+      z-index: 15;
+      pointer-events: none;
+    }
+
+    /* Open 2-Page Spread */
+    .book-spread {
+      display: grid;
+      grid-template-columns: 1fr;
+      background-color: var(--paper-base);
+      border-radius: 10px;
+      overflow: hidden;
+      position: relative;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+    }
+
+    @media (min-width: 1024px) {
+      .book-spread {
+        grid-template-columns: 340px 1fr;
+        min-height: 760px;
+      }
+    }
+
+    /* Center Spine Crease */
+    @media (min-width: 1024px) {
+      .page-left {
+        border-right: 1px solid rgba(110, 82, 54, 0.22);
+        box-shadow: inset -22px 0 28px -22px rgba(70, 48, 28, 0.25);
+      }
+
+      .page-right {
+        box-shadow: inset 22px 0 28px -22px rgba(70, 48, 28, 0.22);
+      }
+    }
+
+    .page-left {
+      background:
+        radial-gradient(circle at 0% 0%, rgba(255, 255, 255, 0.45), transparent 60%),
+        linear-gradient(180deg, #F8F2E4 0%, #F2E8D5 100%);
+      padding: 22px 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    @media (min-width: 1024px) {
+      .page-left {
+        padding: 28px 26px;
+        border-bottom: none;
+      }
+    }
+
+    .page-right {
+      background:
+        radial-gradient(circle at 100% 0%, rgba(255, 255, 255, 0.5), transparent 60%),
+        linear-gradient(180deg, #FCF8EE 0%, #F7EFE0 100%);
+      padding: 22px 18px 32px;
+      min-width: 0;
+      position: relative;
+    }
+
+    @media (min-width: 640px) {
+      .page-right {
+        padding: 30px 32px 38px;
+      }
+    }
+
+    /* Page Flip Animation when switching views or opening Write Page */
+    .page-flip-in {
+      animation: pageFlip 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+      transform-origin: left center;
+    }
+
+    @keyframes pageFlip {
+      from {
+        opacity: 0;
+        transform: perspective(1200px) rotateY(-10deg) translateX(8px);
+      }
+
+      to {
+        opacity: 1;
+        transform: perspective(1200px) rotateY(0deg) translateX(0);
+      }
+    }
+
+    /* Brand & Left Page Controls */
+    .brand-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand-btn {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-align: left;
+    }
+
+    .brand-mark {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #FCF8EE 0%, #EADBC0 100%);
+      border: 1.5px solid rgba(184, 74, 57, 0.35);
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.7);
+    }
+
+    .brand-title {
+      font-family: var(--font-serif);
+      font-size: 17px;
+      font-weight: 700;
+      margin: 0;
+      color: var(--ink);
+    }
+
+    .brand-sub {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--ink-muted);
+      margin: 2px 0 0;
+    }
+
+    /* Tactile Wax/Ink Buttons */
+    .btn-quill {
+      width: 100%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 11px 16px;
+      border-radius: var(--radius-md);
+      background: linear-gradient(135deg, #B84A39 0%, #9A3829 100%);
+      color: #FCF8EE;
+      font-family: var(--font-serif);
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      box-shadow: 0 4px 12px -2px rgba(184, 74, 57, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+
+    .btn-quill:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px -2px rgba(184, 74, 57, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    }
+
+    .btn-ink {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      background-color: var(--ink);
+      color: var(--paper-light);
+      font-size: 12.5px;
+      font-weight: 500;
+      transition: opacity 0.15s;
+    }
+
+    .btn-ink:hover {
+      opacity: 0.88;
+    }
+
+    .btn-paper {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: var(--radius-sm);
+      background-color: rgba(255, 255, 255, 0.65);
+      border: 1px solid var(--border);
+      color: var(--ink-muted);
+      font-size: 12px;
+      font-weight: 500;
+      transition: all 0.15s;
+    }
+
+    .btn-paper:hover {
+      background-color: #FFFFFF;
+      color: var(--ink);
+      border-color: var(--border-strong);
+    }
+
+    /* Chapter Tabs (Index on Left Page) */
+    .chapter-nav {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+    }
+
+    @media (min-width: 1024px) {
+      .chapter-nav {
+        flex-direction: column;
+      }
+    }
+
+    .chapter-btn {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      padding: 9px 12px;
+      border-radius: var(--radius-sm);
+      font-family: var(--font-serif);
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      border: 1px solid transparent;
+      white-space: nowrap;
+      transition: all 0.15s;
+    }
+
+    @media (min-width: 1024px) {
+      .chapter-btn {
+        flex: none;
+        justify-content: flex-start;
+      }
+    }
+
+    .chapter-btn:hover {
+      background-color: rgba(255, 255, 255, 0.5);
+      color: var(--ink);
+    }
+
+    .chapter-btn.active {
+      background-color: rgba(255, 255, 255, 0.85);
+      color: var(--ink);
+      border-color: var(--border-strong);
+      box-shadow: 0 2px 6px rgba(43, 33, 24, 0.06);
+    }
+
+    .chapter-num {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--accent);
+    }
+
+    /* Mood Index on Left Page */
+    .left-section {
+      display: none;
+      padding-top: 16px;
+      border-top: 1px dashed var(--border-strong);
+    }
+
+    @media (min-width: 1024px) {
+      .left-section {
+        display: block;
+      }
+    }
+
+    .section-eyebrow {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--ink-muted);
+      margin-bottom: 10px;
+    }
+
+    .sidebar-mood-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .sidebar-mood-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 10px;
+      border-radius: var(--radius-sm);
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      transition: all 0.15s;
+    }
+
+    .sidebar-mood-btn:hover {
+      background-color: rgba(255, 255, 255, 0.55);
+      color: var(--ink);
+    }
+
+    .sidebar-mood-btn.active {
+      background-color: rgba(255, 255, 255, 0.9);
+      color: var(--ink);
+      font-weight: 600;
+      box-shadow: 0 1px 3px rgba(43, 33, 24, 0.08);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .left-footer {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      padding-top: 14px;
+      border-top: 1px dashed var(--border-strong);
+    }
+
+    @media (min-width: 1024px) {
+      .left-footer {
+        display: flex;
+      }
+    }
+
+    /* =========================================================================
+       3. Paper Cards, Stats, Timeline, Calendar & Direct-Write Page
+       ========================================================================= */
+    .paper-card {
+      background-color: rgba(255, 255, 255, 0.62);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 18px 20px;
+      box-shadow: 0 1px 3px rgba(43, 33, 24, 0.04);
+    }
+
+    .heading-serif {
+      font-family: var(--font-serif);
+      font-weight: 700;
+      margin: 0;
+      color: var(--ink);
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--ink-muted);
+    }
+
+    .eyebrow-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background-color: var(--accent);
+    }
+
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      align-items: center;
+    }
+
+    .mood-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: var(--radius-full);
+      border: 1px solid var(--border);
+      background-color: rgba(255, 255, 255, 0.72);
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ink-muted);
+      transition: all 0.15s;
+    }
+
+    .mood-pill:hover {
+      border-color: var(--border-strong);
+      color: var(--ink);
+    }
+
+    .mood-pill.active {
+      background-color: var(--ink);
+      border-color: var(--ink);
+      color: var(--paper-light);
+    }
+
+    /* Stats */
+    .stats-summary-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    @media (min-width: 640px) {
+      .stats-summary-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    .kpi-card {
+      background-color: rgba(255, 255, 255, 0.55);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .kpi-label {
+      font-size: 11px;
+      color: var(--ink-muted);
+    }
+
+    .kpi-value {
+      font-family: var(--font-serif);
+      font-size: 19px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .kpi-sub {
+      font-size: 11px;
+      color: var(--ink-faint);
+    }
+
+    .stats-columns {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 18px;
+    }
+
+    @media (min-width: 780px) {
+      .stats-columns {
+        grid-template-columns: 1.15fr 0.85fr;
+      }
+    }
+
+    .rank-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .rank-item,
+    .tag-bar-item {
+      width: 100%;
+      text-align: left;
+      padding: 11px 13px;
+      border-radius: var(--radius-sm);
+      background-color: rgba(255, 255, 255, 0.72);
+      border: 1px solid var(--border);
+      transition: all 0.15s;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .rank-item:hover,
+    .tag-bar-item:hover {
+      border-color: var(--accent);
+      background-color: #FFFFFF;
+    }
+
+    .rank-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .rank-num {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 2px 7px;
+      border-radius: 5px;
+      flex-shrink: 0;
+    }
+
+    .rank-title-wrap {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .rank-title {
+      font-family: var(--font-serif);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .rank-artist {
+      font-size: 11.5px;
+      color: var(--ink-muted);
+      margin-top: 1px;
+    }
+
+    .rank-count {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--ink-muted);
+      flex-shrink: 0;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 5px;
+      border-radius: var(--radius-full);
+      background-color: rgba(120, 92, 64, 0.14);
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: var(--radius-full);
+      background-color: var(--accent);
+      transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Inputs */
+    .input-field {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background-color: rgba(255, 255, 255, 0.78);
+      font-size: 13px;
+      color: var(--ink);
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .input-field:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(184, 74, 57, 0.14);
+      background-color: #FFFFFF;
+    }
+
+    /* Ruled Paper Textarea (Direct Writing Feel) */
+    .ruled-textarea {
+      width: 100%;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background-color: rgba(255, 252, 245, 0.88);
+      background-image: repeating-linear-gradient(transparent,
+          transparent 31px,
+          var(--paper-line) 31px,
+          var(--paper-line) 32px);
+      line-height: 32px;
+      font-family: var(--font-serif);
+      font-size: 15px;
+      color: var(--ink);
+      resize: vertical;
+    }
+
+    .ruled-textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+      background-color: #FFFDF8;
+    }
+
+    /* Entries Grid */
+    .entries-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    @media (min-width: 720px) {
+      .entries-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .entry-card {
+      background-color: rgba(255, 255, 255, 0.72);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+      transition: border-color 0.15s, box-shadow 0.2s;
+    }
+
+    .entry-card:hover {
+      border-color: var(--border-strong);
+      background-color: rgba(255, 255, 255, 0.9);
+      box-shadow: 0 6px 18px -6px rgba(43, 33, 24, 0.12);
+    }
+
+    .entry-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .entry-date {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ink);
+    }
+
+    .mood-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 9px;
+      border-radius: var(--radius-full);
+      font-size: 11px;
+      font-weight: 500;
+      border: 1px solid transparent;
+    }
+
+    .track-box {
+      background-color: rgba(246, 239, 224, 0.72);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .track-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .vinyl-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: radial-gradient(circle at center, #FCF8EE 0 4px, #2B2118 5px 100%);
+      border: 1.5px solid var(--border-strong);
+      flex-shrink: 0;
+    }
+
+    .vinyl-icon.spinning {
+      animation: spin 2.5s linear infinite;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .yt-thumb {
+      width: 52px;
+      height: 38px;
+      border-radius: 5px;
+      object-fit: cover;
+      border: 1px solid var(--border-strong);
+      flex-shrink: 0;
+    }
+
+    .yt-embed-wrap {
+      position: relative;
+      width: 100%;
+      padding-top: 56.25%;
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      background-color: #141413;
+      border: 1px solid var(--border);
+    }
+
+    .yt-embed-wrap iframe {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: 0;
+    }
+
+    .yt-link-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 7px;
+      border-radius: 5px;
+      background-color: #FFFFFF;
+      border: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--ink-muted);
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .yt-link-pill:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .play-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 6px;
+      background-color: #FFFFFF;
+      border: 1px solid var(--border);
+      color: var(--ink-muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .play-btn:hover,
+    .play-btn.playing {
+      border-color: var(--accent);
+      color: var(--accent);
+      background-color: var(--accent-soft);
+    }
+
+    .entry-note {
+      font-family: var(--font-serif);
+      font-size: 13.5px;
+      color: var(--ink);
+      line-height: 1.7;
+      white-space: pre-line;
+      margin: 0;
+    }
+
+    .entry-footer {
+      padding-top: 10px;
+      border-top: 1px dashed var(--border);
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .tag-chip {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background-color: rgba(246, 239, 224, 0.8);
+      border: 1px solid var(--border);
+      color: var(--ink-muted);
+    }
+
+    .tag-chip:hover {
+      border-color: var(--accent);
+      color: var(--ink);
+    }
+
+    .ghost-btn {
+      padding: 3px 7px;
+      border-radius: 5px;
+      font-size: 11.5px;
+      color: var(--ink-muted);
+    }
+
+    .ghost-btn:hover {
+      background-color: rgba(120, 92, 64, 0.1);
+      color: var(--ink);
+    }
+
+    .ghost-btn.danger:hover {
+      background-color: var(--danger-soft);
+      color: var(--danger);
+    }
+
+    /* Calendar */
+    .cal-weekdays,
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+    }
+
+    .cal-weekdays {
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--ink-muted);
+      margin-bottom: 6px;
+    }
+
+    .cal-cell {
+      height: 54px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background-color: rgba(255, 255, 255, 0.65);
+      padding: 5px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .cal-cell.empty {
+      background-color: transparent;
+      border-color: transparent;
+      pointer-events: none;
+    }
+
+    .cal-cell.has-entry {
+      background-color: rgba(255, 255, 255, 0.92);
+    }
+
+    .cal-cell.selected {
+      background-color: var(--ink);
+      border-color: var(--ink);
+      color: var(--paper-light);
+    }
+
+    /* Direct Write Page Controls */
+    .form-row-2 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    @media (min-width: 560px) {
+      .form-row-2 {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .field-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      margin-bottom: 6px;
+    }
+
+    .weather-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+    }
+
+    .choice-btn {
+      padding: 7px 4px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background-color: rgba(255, 255, 255, 0.72);
+      font-size: 11.5px;
+      color: var(--ink-muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .choice-btn.active {
+      background-color: var(--ink);
+      border-color: var(--ink);
+      color: var(--paper-light);
+    }
+
+    .tag-select-chip {
+      padding: 4px 10px;
+      border-radius: var(--radius-full);
+      border: 1px solid var(--border);
+      background-color: rgba(255, 255, 255, 0.75);
+      font-size: 11.5px;
+      color: var(--ink-muted);
+    }
+
+    .tag-select-chip.active {
+      background-color: var(--ink);
+      border-color: var(--ink);
+      color: var(--paper-light);
+    }
+
+    .form-error {
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      background-color: var(--danger-soft);
+      border: 1px solid #E5B2B2;
+      color: var(--danger);
+      font-size: 12px;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 90;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 16px;
+      border-radius: var(--radius-md);
+      background-color: var(--ink);
+      color: var(--paper-light);
+      font-size: 13px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+      border: 1px solid rgba(212, 175, 106, 0.35);
+    }
+
+    .mobile-only {
+      display: inline-flex;
+    }
+
+    @media (min-width: 1024px) {
+      .mobile-only {
+        display: none;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <!-- =======================================================================
+       1. 3D Book Opening Animation Overlay (Runs on every page open)
+       ======================================================================= -->
+  <div id="bookIntroOverlay" class="intro-overlay" aria-hidden="true">
+    <div class="dust-layer" id="dustLayer"></div>
+
+    <div id="book3dStage" class="book-3d-stage" title="クリックして開く">
+      <div class="book-shadow"></div>
+
+      <!-- Inner Right Parchment Page -->
+      <div class="book-inside-right">
+        <div class="book-inside-glow"></div>
+        <p
+          style="font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.14em; color: var(--ink-muted); margin: 0 0 8px;">
+          SOUND &amp; MOOD JOURNAL
+        </p>
+        <p style="font-family: var(--font-serif); font-size: 18px; font-weight: 700; color: var(--ink); margin: 0;">
+          今日の音と心を綴る
+        </p>
+      </div>
+
+      <!-- 3D Front Leather Cover -->
+      <div class="book-cover-front">
+        <div class="cover-face-outer">
+          <div class="cover-gold-frame">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 18V5l12-2v13" />
+              <circle cx="6" cy="18" r="3" />
+              <circle cx="18" cy="16" r="3" />
+            </svg>
+            <div
+              style="font-family: var(--font-serif); font-size: 22px; font-weight: 700; letter-spacing: 0.08em; line-height: 1.4;">
+              今日の<br />日記と音楽を綴る
+            </div>
+            <div style="width: 40px; height: 1px; background: var(--gold-dim);"></div>
+            <div
+              style="font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 13px; letter-spacing: 0.12em; opacity: 0.85;">
+              Sound &amp; Mood Grimoire
+            </div>
+          </div>
+        </div>
+        <div class="cover-face-inner">
+          Ex Libris — Sound &amp; Mood Log
+        </div>
+      </div>
+    </div>
+
+    <div class="intro-hint">Opening your journal...</div>
+  </div>
+
+  <!-- =======================================================================
+       2. Open Book Workspace Spread
+       ======================================================================= -->
+  <div class="desk-wrapper">
+    <div class="book-binding">
+      <div class="bookmark-ribbon"></div>
+
+      <div class="book-spread">
+        <!-- LEFT PAGE: Index, Chapter Tabs, Mood Breakdown -->
+        <aside class="page-left">
+          <div style="display: flex; flex-direction: column; gap: 18px;">
+            <div class="brand-row">
+              <button id="brandHomeBtn" type="button" class="brand-btn" title="統計ページへ">
+                <span class="brand-mark">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M9 18V5l12-2v13" />
+                    <circle cx="6" cy="18" r="3" />
+                    <circle cx="18" cy="16" r="3" />
+                  </svg>
+                </span>
+                <span>
+                  <h1 class="brand-title">今日の日記と音を綴る</h1>
+                  <p class="brand-sub">Sound &amp; Mood Journal</p>
+                </span>
+              </button>
+
+              <button id="openWriteBtnMobile" type="button" class="btn-ink mobile-only" style="padding: 7px 12px;">
+                ＋ 綴る
+              </button>
+            </div>
+
+            <button id="openWriteBtn" type="button" class="btn-quill">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 20h9" />
+                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+              </svg>
+              <span>本に新しい日記を綴る</span>
+            </button>
+
+            <nav class="chapter-nav" aria-label="本の目次">
+              <button id="tabStats" type="button" class="chapter-btn active">
+                <span class="chapter-num">I.</span>
+                <span>最近のあなたは〜？</span>
+              </button>
+              <button id="tabTimeline" type="button" class="chapter-btn">
+                <span class="chapter-num">II.</span>
+                <span>日記の記録</span>
+              </button>
+              <button id="tabCalendar" type="button" class="chapter-btn">
+                <span class="chapter-num">III.</span>
+                <span>月間カレンダー</span>
+              </button>
+            </nav>
+
+            <!-- Mood Index -->
+            <div class="left-section">
+              <div class="section-eyebrow">
+                <span>Mood Index</span>
+                <span id="sidebarTotalCount">0 entries</span>
+              </div>
+              <div id="sidebarMoodList" class="sidebar-mood-list"></div>
+            </div>
+          </div>
+
+          <div class="left-footer">
+            <button id="replayIntroBtn" type="button" class="btn-paper" style="width: 100%;">
+              ✦ 表紙から本を開き直す
+            </button>
+            <p style="font-size: 11px; color: var(--ink-muted); margin: 0; line-height: 1.5;">
+              記録は <code>localStorage</code> に自動保存されます。YouTubeのMVリンクや曲名・気分から傾向を可視化します。
+            </p>
+          </div>
+        </aside>
+
+        <!-- RIGHT PAGE: Active View (Stats / Timeline / Calendar / Direct Write) -->
+        <main class="page-right">
+          <!-- VIEW 1: 統計・傾向 -->
+          <section id="statsView" class="page-flip-in" style="display: flex; flex-direction: column; gap: 18px;">
+            <div class="paper-card" style="display: flex; flex-direction: column; gap: 14px;">
+              <div>
+                <div class="eyebrow">
+                  <span class="eyebrow-dot"></span>
+                  <span>CHAPTER I · MOOD × SOUND INSIGHTS</span>
+                </div>
+                <h2 id="statsHeadline" class="heading-serif" style="font-size: 20px; margin-top: 6px;">
+                  気分ごとの曲・ジャンルの傾向を読み込んでいます...
+                </h2>
+              </div>
+
+              <div style="display: flex; flex-direction: column; gap: 8px;">
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                  <span style="font-family: var(--font-mono); font-size: 10px; color: var(--ink-faint); min-width: 56px;">MOOD</span>
+                  <div id="statsMoodFilter" class="pill-row"></div>
+                </div>
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                  <span style="font-family: var(--font-mono); font-size: 10px; color: var(--ink-faint); min-width: 56px;">WEATHER</span>
+                  <div id="statsWeatherFilter" class="pill-row"></div>
+                </div>
+              </div>
+              <div id="statsKpiGrid" class="stats-summary-grid"></div>
+            </div>
+
+            <div class="stats-columns">
+              <div class="paper-card" style="display: flex; flex-direction: column; gap: 14px;">
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                  <div>
+                    <div class="eyebrow">TOP 5 TRACKS</div>
+                    <h3 id="topSongsTitle" class="heading-serif" style="font-size: 16.5px; margin-top: 3px;">
+                      よく選ばれる曲 TOP5
+                    </h3>
+                  </div>
+                  <span style="font-size: 10.5px; color: var(--ink-faint);">クリックで絞り込み</span>
+                </div>
+                <div id="topSongsList" class="rank-list"></div>
+              </div>
+
+              <div class="paper-card" style="display: flex; flex-direction: column; gap: 14px;">
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                  <div>
+                    <div class="eyebrow">GENRES &amp; TAGS</div>
+                    <h3 id="topTagsTitle" class="heading-serif" style="font-size: 16.5px; margin-top: 3px;">
+                      よく選ばれるタグ
+                    </h3>
+                  </div>
+                  <span style="font-size: 10.5px; color: var(--ink-faint);">クリックで絞り込み</span>
+                </div>
+                <div id="topTagsList" class="rank-list"></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- VIEW 2: 日記の記録一覧 -->
+          <section id="timelineView" class="hidden page-flip-in"
+            style="display: flex; flex-direction: column; gap: 16px;">
+            <div class="paper-card" style="display: flex; flex-direction: column; gap: 12px;">
+              <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+                <input id="searchInput" type="text" class="input-field" style="flex: 1; min-width: 200px;"
+                  placeholder="曲名、アーティスト、タグ、日記の言葉で検索..." />
+                <select id="weatherFilter" class="input-field" style="width: auto;" aria-label="天気で絞り込み">
+                  <option value="ALL">天気：すべて</option>
+                </select>
+                <button id="resetFiltersBtn" type="button" class="btn-paper hidden">条件解除</button>
+              </div>
+
+              <div class="pill-row">
+                <span style="font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-faint);">MOOD:</span>
+                <div id="timelineMoodFilter" class="pill-row"></div>
+              </div>
+            </div>
+
+            <div id="activeFilterBanner" class="paper-card hidden"
+              style="background: var(--accent-soft); border-color: rgba(184,74,57,0.3); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px;">
+              <span id="activeFilterText" style="font-size: 13px; font-weight: 500;"></span>
+              <div style="display: flex; gap: 8px;">
+                <button id="addForDateBtn" type="button" class="btn-ink hidden"
+                  style="padding: 5px 10px;">この日に追加</button>
+                <button id="clearSpecialFilterBtn" type="button" class="btn-paper">絞り込み解除</button>
+              </div>
+            </div>
+
+            <div id="entriesContainer" class="entries-grid"></div>
+
+            <div id="emptyState" class="paper-card hidden"
+              style="text-align: center; padding: 44px 20px; border-style: dashed;">
+              <h3 class="heading-serif" style="font-size: 18px; margin-bottom: 8px;">このページにはまだ記録がありません</h3>
+              <p style="font-size: 13px; color: var(--ink-muted); margin: 0 0 14px;">
+                検索条件を変えるか、今日の気分と音楽を本に書き留めてみましょう。
+              </p>
+              <button id="emptyWriteBtn" type="button" class="btn-quill" style="width: auto; padding: 9px 18px;">
+                新しいページを綴る
+              </button>
+            </div>
+          </section>
+
+          <!-- VIEW 3: カレンダー -->
+          <section id="calendarView" class="hidden page-flip-in"
+            style="display: flex; flex-direction: column; gap: 18px;">
+            <div class="paper-card">
+              <div
+                style="display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px;">
+                <div>
+                  <div class="eyebrow">CHAPTER III · MOOD CALENDAR</div>
+                  <h2 id="calendarMonthTitle" class="heading-serif" style="font-size: 20px; margin-top: 4px;"></h2>
+                </div>
+                <div style="display: flex; gap: 6px;">
+                  <button id="prevMonthBtn" type="button" class="btn-paper">←</button>
+                  <button id="todayMonthBtn" type="button" class="btn-paper">今月</button>
+                  <button id="nextMonthBtn" type="button" class="btn-paper">→</button>
+                </div>
+              </div>
+
+              <div class="cal-weekdays">
+                <div style="color: #B84A39;">SUN</div>
+                <div>MON</div>
+                <div>TUE</div>
+                <div>WED</div>
+                <div>THU</div>
+                <div>FRI</div>
+                <div style="color: #2B6CB0;">SAT</div>
+              </div>
+
+              <div id="calendarGrid" class="cal-grid"></div>
+              <div id="calendarLegend"
+                style="margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--border); display: flex; flex-wrap: wrap; gap: 12px; font-size: 11.5px; color: var(--ink-muted);">
+              </div>
+            </div>
+
+            <div class="paper-card" style="display: flex; flex-direction: column; gap: 12px;">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                <div>
+                  <div class="eyebrow">SELECTED DATE</div>
+                  <h3 id="selectedDateHeading" class="heading-serif" style="font-size: 17px; margin-top: 3px;"></h3>
+                </div>
+                <button id="calendarWriteBtn" type="button" class="btn-ink">＋ この日に綴る</button>
+              </div>
+              <div id="selectedDateEntries" style="display: flex; flex-direction: column; gap: 10px;"></div>
+            </div>
+          </section>
+
+          <!-- VIEW 4: 本に直接書くページ（モーダルではなく右ページに直接筆記） -->
+          <section id="writeView" class="hidden page-flip-in" style="display: flex; flex-direction: column; gap: 16px;">
+            <div
+              style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 12px; border-bottom: 1px dashed var(--border-strong);">
+              <div>
+                <div class="eyebrow">
+                  <span class="eyebrow-dot"></span>
+                  <span>NEW JOURNAL PAGE</span>
+                </div>
+                <h2 id="modalTitle" class="heading-serif" style="font-size: 21px; margin-top: 4px;">
+                  今日のサウンド日記を綴る
+                </h2>
+              </div>
+              <button id="closeModalBtn" type="button" class="btn-paper">✕ 戻る</button>
+            </div>
+
+            <form id="diaryForm" style="display: flex; flex-direction: column; gap: 16px;">
+              <input type="hidden" id="entryIdInput" />
+
+              <div class="form-row-2">
+                <div>
+                  <label for="entryDateInput" class="field-label">日付</label>
+                  <input id="entryDateInput" type="date" required class="input-field"
+                    style="font-family: var(--font-mono);" />
+                </div>
+                <div>
+                  <span class="field-label">天気</span>
+                  <div id="weatherSelectGroup" class="weather-grid"></div>
+                </div>
+              </div>
+
+              <div>
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+                  <span class="field-label" style="margin: 0;">今の気分</span>
+                  <button id="previewMoodToneBtn" type="button"
+                    style="font-size: 12px; color: var(--accent); font-weight: 600;">
+                    ♪ この気分の和音を試聴
+                  </button>
+                </div>
+                <div id="moodSelectGroup" class="pill-row"></div>
+              </div>
+
+              <div class="paper-card" style="display: flex; flex-direction: column; gap: 12px;">
+                <div>
+                  <div
+                    style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px;">
+                    <label for="youtubeUrlInput" class="field-label" style="margin: 0;">YouTube MV・音楽リンク（任意）</label>
+                    <button id="fetchYtMetaBtn" type="button"
+                      style="font-size: 11px; color: var(--accent); font-weight: 600;">
+                      URLからタイトルを補完
+                    </button>
+                  </div>
+                  <input id="youtubeUrlInput" type="url" class="input-field"
+                    style="font-family: var(--font-mono); font-size: 12px;"
+                    placeholder="https://www.youtube.com/watch?v=... または https://youtu.be/..." />
+                  <div id="ytPreviewBadge" class="hidden"
+                    style="margin-top: 8px; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; background: rgba(255,255,255,0.8); border: 1px solid var(--border);">
+                    <img id="ytPreviewImg" class="yt-thumb" alt="YouTube thumbnail" />
+                    <span
+                      style="font-size: 11.5px; color: var(--ink-muted);">YouTube動画を認識しました（ページにサムネイルと再生ボタンが貼られます）</span>
+                  </div>
+                </div>
+
+                <div class="form-row-2">
+                  <div>
+                    <label for="songTitleInput" class="field-label">曲名 <span
+                        style="color: var(--accent);">*</span></label>
+                    <input id="songTitleInput" type="text" required class="input-field" placeholder="曲名を入力" />
+                  </div>
+                  <div>
+                    <label for="artistInput" class="field-label">アーティスト名</label>
+                    <input id="artistInput" type="text" class="input-field" placeholder="アーティスト名を入力" />
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <span class="field-label">ジャンル・ムードタグ（複数選択可）</span>
+                <div id="tagSelectGroup" class="pill-row" style="margin-bottom: 8px;"></div>
+                <input id="customTagsInput" type="text" class="input-field" placeholder="自由タグを追加（カンマやスペース区切り）" />
+              </div>
+
+              <div>
+                <label for="diaryNoteInput" class="field-label">罫線ノート・ひとこと日記</label>
+                <textarea id="diaryNoteInput" rows="5" class="ruled-textarea"
+                  placeholder="この曲を聴いたときの出来事や気持ちを、そのまま本に書き留めるように..."></textarea>
+              </div>
+
+              <div id="formMessage" class="form-error hidden"></div>
+
+              <div style="display: flex; justify-content: flex-end; gap: 10px; padding-top: 4px;">
+                <button id="cancelModalBtn" type="button" class="btn-paper" style="padding: 9px 16px;">やめる</button>
+                <button type="submit" class="btn-quill" style="width: auto; padding: 10px 22px;">
+                  このページを本に保存
+                </button>
+              </div>
+            </form>
+          </section>
+        </main>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite">
+    <span class="eyebrow-dot"></span>
+    <span id="toastText"></span>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * 気分のサウンド日記 — 3D Open-Book UI + YouTube MV + Mood Insights
+     * =========================================================================
+     */
+
+    const STORAGE_KEY = 'sound_mood_diary_step1_v1';
+
+    const WEATHERS = [
+      { id: '晴れ', label: '晴れ', icon: '☀' },
+      { id: 'くもり', label: 'くもり', icon: '☁' },
+      { id: '雨', label: '雨', icon: '☂' },
+      { id: '夜', label: '夜', icon: '☾' },
+      { id: '雪', label: '雪', icon: '❄' },
+    ];
+
+    const MOODS = [
+      {
+        id: '嬉しい',
+        label: '嬉しい',
+        color: '#B84A39',
+        badgeBg: '#F6E4DF',
+        badgeText: '#7D291D',
+        badgeBorder: '#E5BFB7',
+        freqs: [329.63, 415.30, 493.88, 659.25],
+      },
+      {
+        id: '落ち着く',
+        label: '落ち着く',
+        color: '#2F7A53',
+        badgeBg: '#E6F4EC',
+        badgeText: '#1D5236',
+        badgeBorder: '#B7DEC8',
+        freqs: [261.63, 329.63, 392.00],
+      },
+      {
+        id: 'ワクワク',
+        label: 'ワクワク',
+        color: '#C78A1F',
+        badgeBg: '#FCF3DE',
+        badgeText: '#734E0A',
+        badgeBorder: '#EED69B',
+        freqs: [392.00, 493.88, 587.33, 783.99],
+      },
+      {
+        id: '集中',
+        label: '集中',
+        color: '#2B629E',
+        badgeBg: '#E6F0FA',
+        badgeText: '#1A426E',
+        badgeBorder: '#B6D1ED',
+        freqs: [293.66, 440.00, 587.33],
+      },
+      {
+        id: '切ない',
+        label: '切ない',
+        color: '#525EC4',
+        badgeBg: '#ECEEFA',
+        badgeText: '#313980',
+        badgeBorder: '#C1C6F0',
+        freqs: [293.66, 349.23, 440.00],
+      },
+      {
+        id: 'もやもや',
+        label: 'もやもや',
+        color: '#6C7580',
+        badgeBg: '#EEF0F2',
+        badgeText: '#3E444C',
+        badgeBorder: '#CFD4DA',
+        freqs: [246.94, 369.99, 440.00],
+      },
+    ];
+
+    const PRESET_TAGS = [
+      'J-POP', 'シティポップ', 'Lo-Fi', 'ピアノ', 'アコースティック',
+      'ロック', 'ジャズ', 'アンビエント', 'ドライブ', '夜更かし', '散歩', '作業用'
+    ];
+
+    function extractYouTubeId(url = '') {
+      const trimmed = String(url).trim();
+      if (!trimmed) return null;
+      const match = trimmed.match(
+        /(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/)|youtu\.be\/|music\.youtube\.com\/watch\?(?:.*&)?v=)([A-Za-z0-9_-]{11})/
+      );
+      return match ? match[1] : null;
+    }
+
+    function formatDateISO(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function formatDateJP(dateStr) {
+      if (!dateStr) return '';
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      const w = ['日', '月', '火', '水', '木', '金', '土'][dt.getDay()];
+      return `${y}.${String(m).padStart(2, '0')}.${String(d).padStart(2, '0')} (${w})`;
+    }
+
+    function escapeHTML(str = '') {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function getMoodMeta(id) {
+      return MOODS.find((m) => m.id === id) || MOODS[0];
+    }
+
+    function getWeatherMeta(id) {
+      return WEATHERS.find((w) => w.id === id) || WEATHERS[0];
+    }
+
+    const state = {
+      entries: [],
+      activeView: 'stats', // 'stats' | 'timeline' | 'calendar' | 'write'
+      returnView: 'stats',
+      statsMoodFilter: 'ALL',
+      statsWeatherFilter: 'ALL',
+      searchQuery: '',
+      timelineMoodFilter: 'ALL',
+      timelineWeatherFilter: 'ALL',
+      timelineTagFilter: null,
+      timelineTrackFilter: null,
+      timelineDateFilter: null,
+      calendarYear: new Date().getFullYear(),
+      calendarMonth: new Date().getMonth(),
+      calendarSelectedDate: formatDateISO(new Date()),
+      editingEntryId: null,
+      formWeather: WEATHERS[0].id,
+      formMood: MOODS[0].id,
+      formSelectedTags: [],
+      playingEntryId: null,
+      expandedEmbedId: null,
+    };
+
+    function loadEntries() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) return [];
+        const cleaned = parsed.filter((e) => !String(e?.id || '').startsWith('seed-'));
+        if (cleaned.length !== parsed.length) saveEntries(cleaned);
+        return cleaned;
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveEntries(list = state.entries) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+      } catch (e) {
+        showToast('localStorage への保存に失敗しました');
+      }
+    }
+
+    // 3D Book Opening Animation
+    let introTimers = [];
+    function playBookIntro() {
+      introTimers.forEach(clearTimeout);
+      introTimers = [];
+
+      const overlay = document.getElementById('bookIntroOverlay');
+      const stage = document.getElementById('book3dStage');
+      const dustLayer = document.getElementById('dustLayer');
+
+      // Generate floating stardust motes
+      dustLayer.innerHTML = Array.from({ length: 22 }, (_, i) => {
+        const left = Math.round(Math.random() * 100);
+        const top = Math.round(20 + Math.random() * 75);
+        const delay = (Math.random() * 3.2).toFixed(2);
+        const size = (2.5 + Math.random() * 3.5).toFixed(1);
+        return `<span class="dust-mote" style="left:${left}%;top:${top}%;width:${size}px;height:${size}px;animation-delay:${delay}s;"></span>`;
+      }).join('');
+
+      overlay.classList.remove('hidden', 'fade-out');
+      stage.classList.remove('opening');
+
+      introTimers.push(
+        setTimeout(() => {
+          stage.classList.add('opening');
+        }, 320)
+      );
+
+      introTimers.push(
+        setTimeout(() => {
+          overlay.classList.add('fade-out');
+        }, 1750)
+      );
+
+      introTimers.push(
+        setTimeout(() => {
+          overlay.classList.add('hidden');
+        }, 2350)
+      );
+    }
+
+    // Web Audio API
+    let audioCtx = null;
+    let activeOscillators = [];
+    let audioStopTimer = null;
+
+    function stopMoodTone() {
+      clearTimeout(audioStopTimer);
+      activeOscillators.forEach((osc) => {
+        try { osc.stop(); } catch (_) { }
+      });
+      activeOscillators = [];
+      state.playingEntryId = null;
+      renderTimeline();
+    }
+
+    function playMoodTone(moodId, entryId = null) {
+      if (entryId && state.playingEntryId === entryId) {
+        stopMoodTone();
+        return;
+      }
+      stopMoodTone();
+
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        if (!audioCtx) audioCtx = new AudioCtx();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+
+        const mood = getMoodMeta(moodId);
+        const now = audioCtx.currentTime;
+        state.playingEntryId = entryId;
+
+        mood.freqs.forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          const start = now + idx * 0.14;
+          const dur = 1.6;
+          osc.frequency.setValueAtTime(freq, start);
+          gain.gain.setValueAtTime(0.0001, start);
+          gain.gain.exponentialRampToValueAtTime(0.045 / (idx * 0.25 + 1), start + 0.12);
+          gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(start);
+          osc.stop(start + dur + 0.05);
+          activeOscillators.push(osc);
+        });
+
+        audioStopTimer = setTimeout(() => {
+          state.playingEntryId = null;
+          renderTimeline();
+        }, 2000);
+
+        if (entryId) renderTimeline();
+      } catch (e) { }
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toastText').textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    function getSortedEntries() {
+      return [...state.entries].sort((a, b) => {
+        if (a.date !== b.date) return b.date.localeCompare(a.date);
+        return (b.updatedAt || 0) - (a.updatedAt || 0);
+      });
+    }
+
+    function renderSidebarMoods() {
+      const counts = {};
+      MOODS.forEach((m) => (counts[m.id] = 0));
+      state.entries.forEach((e) => (counts[e.mood] = (counts[e.mood] || 0) + 1));
+
+      document.getElementById('sidebarTotalCount').textContent = `${state.entries.length} pages`;
+      const container = document.getElementById('sidebarMoodList');
+      container.innerHTML = MOODS.map((m) => {
+        const active =
+          (state.activeView === 'stats' && state.statsMoodFilter === m.id) ||
+          (state.activeView === 'timeline' && state.timelineMoodFilter === m.id);
+        return `
+          <button type="button" data-side-mood="${escapeHTML(m.id)}" class="sidebar-mood-btn ${active ? 'active' : ''}">
+            <span style="display: flex; align-items: center; gap: 8px;">
+              <span class="dot" style="background-color: ${m.color};"></span>
+              <span>${escapeHTML(m.label)}</span>
+            </span>
+            <span style="font-family: var(--font-mono); font-size: 11px;">${counts[m.id]}</span>
+          </button>
+        `;
+      }).join('');
+
+      container.querySelectorAll('[data-side-mood]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const mood = btn.getAttribute('data-side-mood');
+          if (state.activeView === 'stats') {
+            state.statsMoodFilter = state.statsMoodFilter === mood ? 'ALL' : mood;
+          } else {
+            state.activeView = 'timeline';
+            state.timelineMoodFilter = state.timelineMoodFilter === mood ? 'ALL' : mood;
+          }
+          renderAll();
+        });
+      });
+    }
+
+    function renderStats() {
+      const moodFilterEl = document.getElementById('statsMoodFilter');
+      moodFilterEl.innerHTML =
+        `<button type="button" data-stats-mood="ALL" class="mood-pill ${state.statsMoodFilter === 'ALL' ? 'active' : ''}">すべて</button>` +
+        MOODS.map((m) => {
+          const active = state.statsMoodFilter === m.id;
+          return `
+            <button type="button" data-stats-mood="${escapeHTML(m.id)}" class="mood-pill ${active ? 'active' : ''}">
+              <span class="dot" style="background-color: ${active ? '#FCF8EE' : m.color};"></span>
+              <span>${escapeHTML(m.label)}</span>
+            </button>
+          `;
+        }).join('');
+
+      moodFilterEl.querySelectorAll('[data-stats-mood]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.statsMoodFilter = btn.getAttribute('data-stats-mood');
+          renderAll();
+        });
+      });
+
+      const weatherFilterEl = document.getElementById('statsWeatherFilter');
+      weatherFilterEl.innerHTML =
+        `<button type="button" data-stats-weather="ALL" class="mood-pill ${state.statsWeatherFilter === 'ALL' ? 'active' : ''}">すべて</button>` +
+        WEATHERS.map((w) => {
+          const active = state.statsWeatherFilter === w.id;
+          return `
+            <button type="button" data-stats-weather="${escapeHTML(w.id)}" class="mood-pill ${active ? 'active' : ''}">
+              <span>${w.icon}</span>
+              <span>${escapeHTML(w.label)}</span>
+            </button>
+          `;
+        }).join('');
+
+      weatherFilterEl.querySelectorAll('[data-stats-weather]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.statsWeatherFilter = btn.getAttribute('data-stats-weather');
+          renderAll();
+        });
+      });
+
+      const targetEntries = state.entries.filter((e) => {
+        if (state.statsMoodFilter !== 'ALL' && e.mood !== state.statsMoodFilter) return false;
+        if (state.statsWeatherFilter !== 'ALL' && e.weather !== state.statsWeatherFilter) return false;
+        return true;
+      });
+
+      const filterParts = [];
+      if (state.statsMoodFilter !== 'ALL') filterParts.push(state.statsMoodFilter);
+      if (state.statsWeatherFilter !== 'ALL') filterParts.push(state.statsWeatherFilter);
+      const filterLabel = filterParts.join(' × ');
+      const isAllScope = filterParts.length === 0;
+
+      const trackMap = {};
+      targetEntries.forEach((e) => {
+        const title = e.track?.title || '名称なし';
+        const artist = e.track?.artist || '';
+        const key = `${title}__${artist}`;
+        if (!trackMap[key]) {
+          trackMap[key] = { title, artist, count: 0, youtubeUrl: e.track?.youtubeUrl || '' };
+        }
+        if (!trackMap[key].youtubeUrl && e.track?.youtubeUrl) {
+          trackMap[key].youtubeUrl = e.track.youtubeUrl;
+        }
+        trackMap[key].count += 1;
+      });
+      const topTracks = Object.values(trackMap).sort((a, b) => b.count - a.count).slice(0, 5);
+
+      const tagMap = {};
+      let totalTagRefs = 0;
+      targetEntries.forEach((e) => {
+        (e.tags || []).forEach((t) => {
+          tagMap[t] = (tagMap[t] || 0) + 1;
+          totalTagRefs += 1;
+        });
+      });
+      const topTags = Object.entries(tagMap)
+        .map(([tag, count]) => ({ tag, count }))
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 7);
+
+      const moodCounts = {};
+      state.entries.forEach((e) => (moodCounts[e.mood] = (moodCounts[e.mood] || 0) + 1));
+      const topMoodEntry = Object.entries(moodCounts).sort((a, b) => b[1] - a[1])[0];
+
+      const headlineEl = document.getElementById('statsHeadline');
+      if (targetEntries.length === 0) {
+        headlineEl.textContent = isAllScope
+          ? 'まだページは白紙です。「本に新しい日記を綴る」から最初の1曲を書き留めましょう。'
+          : `「${filterLabel}」のページはまだありません。`;
+      } else if (isAllScope) {
+        headlineEl.textContent = topTracks[0]
+          ? `全 ${state.entries.length} ページでは「${topTracks[0].title}」が最もよく聴かれています`
+          : `全 ${state.entries.length} ページのサウンド日記が集まっています`;
+      } else {
+        const topTagText = topTags[0] ? `「#${topTags[0].tag}」` : 'さまざまな音';
+        headlineEl.textContent = `「${filterLabel}」の日は ${topTagText} の傾向が強く出ています`;
+      }
+
+      const kpiGrid = document.getElementById('statsKpiGrid');
+      const scopeLabel = isAllScope ? '全体のページ数' : `「${filterLabel}」の記録`;
+      const secondLabel = isAllScope ? '一番多い気分' : '最も多い曲';
+      const secondValue = isAllScope
+        ? (topMoodEntry ? `${topMoodEntry[0]} (${topMoodEntry[1]}回)` : '—')
+        : (topTracks[0] ? topTracks[0].title : '—');
+      const thirdValue = topTags[0] ? `#${topTags[0].tag}` : '—';
+      const thirdSub = topTags[0] ? `${topTags[0].count}回登場` : 'タグ未登録';
+
+      kpiGrid.innerHTML = `
+        <div class="kpi-card">
+          <span class="kpi-label">${escapeHTML(scopeLabel)}</span>
+          <span class="kpi-value">${targetEntries.length} <span style="font-size: 12px; font-weight: 400; color: var(--ink-muted);">件</span></span>
+          <span class="kpi-sub">全 ${state.entries.length} 件中</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">${escapeHTML(secondLabel)}</span>
+          <span class="kpi-value" style="font-size: 16px;">${escapeHTML(secondValue)}</span>
+          <span class="kpi-sub">${isAllScope ? '気分のトレンド' : (topTracks[0] ? `${topTracks[0].count}回` : 'データなし')}</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">よく結びつくタグ</span>
+          <span class="kpi-value" style="font-size: 16px;">${escapeHTML(thirdValue)}</span>
+          <span class="kpi-sub">${escapeHTML(thirdSub)}</span>
+        </div>
+      `;
+
+      document.getElementById('topSongsTitle').textContent =
+        isAllScope ? 'よく選ばれる曲 TOP5' : `「${filterLabel}」の曲 TOP5`;
+
+      const songsListEl = document.getElementById('topSongsList');
+      if (topTracks.length === 0) {
+        songsListEl.innerHTML = `<p style="font-size: 13px; color: var(--ink-muted); margin: 0;">まだデータがありません。</p>`;
+      } else {
+        const maxTrackCount = topTracks[0].count || 1;
+        songsListEl.innerHTML = topTracks
+          .map((item, idx) => {
+            const pct = Math.round((item.count / targetEntries.length) * 100);
+            const barWidth = Math.round((item.count / maxTrackCount) * 100);
+            return `
+              <button type="button" class="rank-item" data-jump-track="${escapeHTML(item.title)}">
+                <div class="rank-header">
+                  <span class="rank-num">#${idx + 1}</span>
+                  <div class="rank-title-wrap">
+                    <div class="rank-title">
+                      ${escapeHTML(item.title)}
+                      ${item.youtubeUrl ? `<span style="font-family: var(--font-mono); font-size: 10px; color: var(--accent); margin-left: 4px;">MV</span>` : ''}
+                    </div>
+                    ${item.artist ? `<div class="rank-artist">${escapeHTML(item.artist)}</div>` : ''}
+                  </div>
+                  <span class="rank-count">${item.count}回 (${pct}%)</span>
+                </div>
+                <div class="bar-track">
+                  <div class="bar-fill" style="width: ${barWidth}%;"></div>
+                </div>
+              </button>
+            `;
+          })
+          .join('');
+
+        songsListEl.querySelectorAll('[data-jump-track]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.timelineTrackFilter = btn.getAttribute('data-jump-track');
+            state.timelineMoodFilter = state.statsMoodFilter;
+            state.timelineWeatherFilter = state.statsWeatherFilter;
+            state.timelineTagFilter = null;
+            state.timelineDateFilter = null;
+            state.activeView = 'timeline';
+            renderAll();
+          });
+        });
+      }
+
+      document.getElementById('topTagsTitle').textContent =
+        isAllScope ? 'よく選ばれるタグ' : `「${filterLabel}」のタグ`;
+
+      const tagsListEl = document.getElementById('topTagsList');
+      if (topTags.length === 0) {
+        tagsListEl.innerHTML = `<p style="font-size: 13px; color: var(--ink-muted); margin: 0;">タグがまだ登録されていません。</p>`;
+      } else {
+        const maxTagCount = topTags[0].count || 1;
+        const moodColor = state.statsMoodFilter === 'ALL' ? '#B84A39' : getMoodMeta(state.statsMoodFilter).color;
+        tagsListEl.innerHTML = topTags
+          .map((item) => {
+            const sharePct = Math.round((item.count / Math.max(totalTagRefs, 1)) * 100);
+            const barWidth = Math.round((item.count / maxTagCount) * 100);
+            return `
+              <button type="button" class="tag-bar-item" data-jump-tag="${escapeHTML(item.tag)}">
+                <div style="display: flex; align-items: center; justify-content: space-between; font-size: 12.5px;">
+                  <span style="font-family: var(--font-mono); font-weight: 500; color: var(--ink);">#${escapeHTML(item.tag)}</span>
+                  <span style="font-family: var(--font-mono); font-size: 11px; color: var(--ink-muted);">${item.count}回 (${sharePct}%)</span>
+                </div>
+                <div class="bar-track">
+                  <div class="bar-fill" style="width: ${barWidth}%; background-color: ${moodColor};"></div>
+                </div>
+              </button>
+            `;
+          })
+          .join('');
+
+        tagsListEl.querySelectorAll('[data-jump-tag]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.timelineTagFilter = btn.getAttribute('data-jump-tag');
+            state.timelineMoodFilter = state.statsMoodFilter;
+            state.timelineWeatherFilter = state.statsWeatherFilter;
+            state.timelineTrackFilter = null;
+            state.timelineDateFilter = null;
+            state.activeView = 'timeline';
+            renderAll();
+          });
+        });
+      }
+    }
+
+    function getFilteredEntries() {
+      const q = state.searchQuery.trim().toLowerCase();
+      return getSortedEntries().filter((entry) => {
+        if (state.timelineDateFilter && entry.date !== state.timelineDateFilter) return false;
+        if (state.timelineMoodFilter !== 'ALL' && entry.mood !== state.timelineMoodFilter) return false;
+        if (state.timelineWeatherFilter !== 'ALL' && entry.weather !== state.timelineWeatherFilter) return false;
+        if (state.timelineTagFilter && !(entry.tags || []).includes(state.timelineTagFilter)) return false;
+        if (state.timelineTrackFilter && entry.track?.title !== state.timelineTrackFilter) return false;
+        if (q) {
+          const hay = [
+            entry.track?.title,
+            entry.track?.artist,
+            entry.note,
+            entry.mood,
+            entry.weather,
+            ...(entry.tags || []),
+          ]
+            .join(' ')
+            .toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderTimelineFilters() {
+      const weatherSel = document.getElementById('weatherFilter');
+      weatherSel.innerHTML =
+        `<option value="ALL">天気：すべて</option>` +
+        WEATHERS.map((w) => `<option value="${escapeHTML(w.id)}">${w.icon} ${escapeHTML(w.label)}</option>`).join('');
+      weatherSel.value = state.timelineWeatherFilter;
+
+      const moodWrap = document.getElementById('timelineMoodFilter');
+      moodWrap.innerHTML =
+        `<button type="button" data-tl-mood="ALL" class="mood-pill ${state.timelineMoodFilter === 'ALL' ? 'active' : ''}">すべて</button>` +
+        MOODS.map((m) => {
+          const active = state.timelineMoodFilter === m.id;
+          return `
+            <button type="button" data-tl-mood="${escapeHTML(m.id)}" class="mood-pill ${active ? 'active' : ''}">
+              <span class="dot" style="background-color: ${active ? '#FCF8EE' : m.color};"></span>
+              <span>${escapeHTML(m.label)}</span>
+            </button>
+          `;
+        }).join('');
+
+      moodWrap.querySelectorAll('[data-tl-mood]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.timelineMoodFilter = btn.getAttribute('data-tl-mood');
+          renderAll();
+        });
+      });
+
+      const hasAnyFilter =
+        state.searchQuery.trim() !== '' ||
+        state.timelineMoodFilter !== 'ALL' ||
+        state.timelineWeatherFilter !== 'ALL' ||
+        Boolean(state.timelineTagFilter) ||
+        Boolean(state.timelineTrackFilter) ||
+        Boolean(state.timelineDateFilter);
+      document.getElementById('resetFiltersBtn').classList.toggle('hidden', !hasAnyFilter);
+
+      const banner = document.getElementById('activeFilterBanner');
+      const bannerText = document.getElementById('activeFilterText');
+      const addDateBtn = document.getElementById('addForDateBtn');
+
+      const parts = [];
+      if (state.timelineDateFilter) parts.push(`日付: ${formatDateJP(state.timelineDateFilter)}`);
+      if (state.timelineTrackFilter) parts.push(`曲名: 「${state.timelineTrackFilter}」`);
+      if (state.timelineTagFilter) parts.push(`タグ: #${state.timelineTagFilter}`);
+
+      if (parts.length > 0) {
+        bannerText.textContent = `絞り込み中 — ${parts.join(' / ')}`;
+        banner.classList.remove('hidden');
+        addDateBtn.classList.toggle('hidden', !state.timelineDateFilter);
+      } else {
+        banner.classList.add('hidden');
+      }
+    }
+
+    function renderTimeline() {
+      const container = document.getElementById('entriesContainer');
+      const emptyEl = document.getElementById('emptyState');
+      const list = getFilteredEntries();
+
+      if (list.length === 0) {
+        container.innerHTML = '';
+        emptyEl.classList.remove('hidden');
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+
+      container.innerHTML = list
+        .map((entry) => {
+          const mood = getMoodMeta(entry.mood);
+          const weather = getWeatherMeta(entry.weather);
+          const isPlaying = state.playingEntryId === entry.id;
+          const ytUrl = entry.track?.youtubeUrl || '';
+          const ytId = entry.track?.youtubeVideoId || extractYouTubeId(ytUrl);
+          const isEmbedOpen = state.expandedEmbedId === entry.id && Boolean(ytId);
+
+          const tagsHTML = (entry.tags || [])
+            .map(
+              (t) => `<button type="button" data-card-tag="${escapeHTML(t)}" class="tag-chip">#${escapeHTML(t)}</button>`
+            )
+            .join('');
+
+          return `
+            <article class="entry-card">
+              <div style="display: flex; flex-direction: column; gap: 11px;">
+                <div class="entry-meta">
+                  <div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-muted);">
+                    <span class="entry-date">${escapeHTML(formatDateJP(entry.date))}</span>
+                    <span>${weather.icon} ${escapeHTML(weather.label)}</span>
+                  </div>
+                  <span class="mood-badge" style="background: ${mood.badgeBg}; color: ${mood.badgeText}; border-color: ${mood.badgeBorder};">
+                    <span class="dot" style="background-color: ${mood.color};"></span>
+                    <span>${escapeHTML(mood.label)}</span>
+                  </span>
+                </div>
+
+                <div class="track-box">
+                  <div class="track-left">
+                    ${ytId
+              ? `<img src="https://img.youtube.com/vi/${escapeHTML(ytId)}/mqdefault.jpg" alt="" class="yt-thumb" loading="lazy" />`
+              : `<div class="vinyl-icon ${isPlaying ? 'spinning' : ''}"></div>`
+            }
+                    <div style="min-width: 0;">
+                      <div style="font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.06em; color: var(--accent);">
+                        ${ytUrl ? 'YOUTUBE MV' : 'SOUND TRACK'}
+                      </div>
+                      <h3 style="font-family: var(--font-serif); font-size: 14.5px; font-weight: 700; margin: 1px 0 0; word-break: break-word;">
+                        ${escapeHTML(entry.track?.title || '')}
+                      </h3>
+                      ${entry.track?.artist ? `<p style="font-size: 11.5px; color: var(--ink-muted); margin: 1px 0 0;">${escapeHTML(entry.track.artist)}</p>` : ''}
+                    </div>
+                  </div>
+                  <div style="display: flex; align-items: center; gap: 5px; flex-shrink: 0;">
+                    ${ytId
+              ? `<button type="button" class="yt-link-pill" data-toggle-embed="${escapeHTML(entry.id)}">${isEmbedOpen ? '閉じる' : '▶ MV'}</button>`
+              : ''
+            }
+                    ${ytUrl
+              ? `<a href="${escapeHTML(ytUrl)}" target="_blank" rel="noopener noreferrer" class="yt-link-pill">YouTube ↗</a>`
+              : ''
+            }
+                    <button
+                      type="button"
+                      class="play-btn ${isPlaying ? 'playing' : ''}"
+                      data-play-entry="${escapeHTML(entry.id)}"
+                      data-play-mood="${escapeHTML(entry.mood)}"
+                      title="${isPlaying ? '停止する' : '気分の和音を再生'}"
+                    >
+                      ${isPlaying ? '■' : '♪'}
+                    </button>
+                  </div>
+                </div>
+
+                ${isEmbedOpen
+              ? `<div class="yt-embed-wrap"><iframe src="https://www.youtube.com/embed/${escapeHTML(ytId)}?autoplay=1" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>`
+              : ''
+            }
+
+                ${entry.note
+              ? `<p class="entry-note">${escapeHTML(entry.note)}</p>`
+              : `<p style="font-size: 12px; color: var(--ink-faint); font-style: italic; margin: 0;">メモなし</p>`
+            }
+              </div>
+
+              <div class="entry-footer">
+                <div style="display: flex; flex-wrap: wrap; gap: 5px;">${tagsHTML}</div>
+                <div style="display: flex; gap: 3px; flex-shrink: 0;">
+                  <button type="button" class="ghost-btn" data-edit-id="${escapeHTML(entry.id)}">編集</button>
+                  <button type="button" class="ghost-btn danger" data-delete-id="${escapeHTML(entry.id)}">削除</button>
+                </div>
+              </div>
+            </article>
+          `;
+        })
+        .join('');
+
+      container.querySelectorAll('[data-toggle-embed]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-toggle-embed');
+          state.expandedEmbedId = state.expandedEmbedId === id ? null : id;
+          renderTimeline();
+        });
+      });
+
+      container.querySelectorAll('[data-play-entry]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          playMoodTone(btn.getAttribute('data-play-mood'), btn.getAttribute('data-play-entry'));
+        });
+      });
+
+      container.querySelectorAll('[data-card-tag]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.timelineTagFilter = btn.getAttribute('data-card-tag');
+          renderAll();
+        });
+      });
+
+      container.querySelectorAll('[data-edit-id]').forEach((btn) => {
+        btn.addEventListener('click', () => openDiaryWritePage({ editId: btn.getAttribute('data-edit-id') }));
+      });
+
+      container.querySelectorAll('[data-delete-id]').forEach((btn) => {
+        btn.addEventListener('click', () => deleteEntry(btn.getAttribute('data-delete-id')));
+      });
+    }
+
+    function deleteEntry(id) {
+      const target = state.entries.find((e) => e.id === id);
+      if (!target) return;
+      state.entries = state.entries.filter((e) => e.id !== id);
+      saveEntries();
+      renderAll();
+      showToast(`「${target.track?.title || 'ページ'}」を削除しました`);
+    }
+
+    function renderCalendar() {
+      const y = state.calendarYear;
+      const m = state.calendarMonth;
+      document.getElementById('calendarMonthTitle').textContent = `${y}年 ${m + 1}月`;
+
+      const firstDay = new Date(y, m, 1).getDay();
+      const daysInMonth = new Date(y, m + 1, 0).getDate();
+      const todayStr = formatDateISO(new Date());
+
+      const byDate = {};
+      state.entries.forEach((e) => {
+        if (!byDate[e.date]) byDate[e.date] = [];
+        byDate[e.date].push(e);
+      });
+
+      const cells = [];
+      for (let i = 0; i < firstDay; i++) {
+        cells.push(`<div class="cal-cell empty"></div>`);
+      }
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dateStr = formatDateISO(new Date(y, m, d));
+        const dayEntries = byDate[dateStr] || [];
+        const isSelected = dateStr === state.calendarSelectedDate;
+        const isToday = dateStr === todayStr;
+
+        const dots = dayEntries
+          .slice(0, 4)
+          .map((e) => `<span class="dot" style="width: 6px; height: 6px; background-color: ${getMoodMeta(e.mood).color};"></span>`)
+          .join('');
+
+        cells.push(`
+          <button
+            type="button"
+            data-cal-date="${dateStr}"
+            class="cal-cell ${isSelected ? 'selected' : ''} ${dayEntries.length > 0 && !isSelected ? 'has-entry' : ''}"
+          >
+            <span style="font-family: var(--font-mono); font-size: 12px; font-weight: 500; display: flex; align-items: center; gap: 4px;">
+              <span>${d}</span>
+              ${isToday ? `<span class="dot" style="width: 5px; height: 5px; background-color: var(--accent);"></span>` : ''}
+            </span>
+            <span style="display: flex; gap: 3px; min-height: 8px; align-items: center;">${dots}</span>
+          </button>
+        `);
+      }
+
+      const gridEl = document.getElementById('calendarGrid');
+      gridEl.innerHTML = cells.join('');
+      gridEl.querySelectorAll('[data-cal-date]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.calendarSelectedDate = btn.getAttribute('data-cal-date');
+          renderCalendar();
+        });
+      });
+
+      document.getElementById('calendarLegend').innerHTML = MOODS.map(
+        (mood) => `
+          <span style="display: inline-flex; align-items: center; gap: 5px;">
+            <span class="dot" style="background-color: ${mood.color};"></span>
+            <span>${escapeHTML(mood.label)}</span>
+          </span>
+        `
+      ).join('');
+
+      document.getElementById('selectedDateHeading').textContent = formatDateJP(state.calendarSelectedDate);
+      const dayList = byDate[state.calendarSelectedDate] || [];
+      const dayContainer = document.getElementById('selectedDateEntries');
+
+      if (dayList.length === 0) {
+        dayContainer.innerHTML = `
+          <div style="padding: 18px; border-radius: var(--radius-sm); background: rgba(255,255,255,0.55); border: 1px dashed var(--border-strong); text-align: center;">
+            <p style="font-size: 12px; color: var(--ink-muted); margin: 0 0 10px;">この日のページはまだありません。</p>
+            <button type="button" id="quickAddDayBtn" class="btn-ink">この日の1曲を綴る</button>
+          </div>
+        `;
+        document.getElementById('quickAddDayBtn')?.addEventListener('click', () => {
+          openDiaryWritePage({ defaultDate: state.calendarSelectedDate });
+        });
+      } else {
+        dayContainer.innerHTML = dayList
+          .map((e) => {
+            const mood = getMoodMeta(e.mood);
+            return `
+              <div style="padding: 12px; border-radius: var(--radius-sm); background: rgba(255,255,255,0.75); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                  <span class="mood-badge" style="background: ${mood.badgeBg}; color: ${mood.badgeText}; border-color: ${mood.badgeBorder};">
+                    <span class="dot" style="background-color: ${mood.color};"></span>
+                    <span>${escapeHTML(mood.label)}</span>
+                  </span>
+                  <button type="button" class="ghost-btn" data-cal-edit="${escapeHTML(e.id)}">編集</button>
+                </div>
+                <div style="font-family: var(--font-serif); font-weight: 700; font-size: 14px;">${escapeHTML(e.track?.title || '')}</div>
+                ${e.note ? `<p style="font-size: 12px; color: var(--ink-muted); margin: 0;">${escapeHTML(e.note)}</p>` : ''}
+                <button type="button" data-cal-view="${escapeHTML(e.date)}" style="text-align: left; font-size: 12px; color: var(--accent); font-weight: 600; padding: 0;">
+                  日記一覧で見る →
+                </button>
+              </div>
+            `;
+          })
+          .join('');
+
+        dayContainer.querySelectorAll('[data-cal-edit]').forEach((btn) => {
+          btn.addEventListener('click', () => openDiaryWritePage({ editId: btn.getAttribute('data-cal-edit') }));
+        });
+        dayContainer.querySelectorAll('[data-cal-view]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.timelineDateFilter = btn.getAttribute('data-cal-view');
+            state.activeView = 'timeline';
+            renderAll();
+          });
+        });
+      }
+    }
+
+    function renderViews() {
+      const views = {
+        stats: document.getElementById('statsView'),
+        timeline: document.getElementById('timelineView'),
+        calendar: document.getElementById('calendarView'),
+        write: document.getElementById('writeView'),
+      };
+      const tabs = {
+        stats: document.getElementById('tabStats'),
+        timeline: document.getElementById('tabTimeline'),
+        calendar: document.getElementById('tabCalendar'),
+      };
+
+      Object.keys(views).forEach((key) => {
+        const isActive = state.activeView === key;
+        views[key].classList.toggle('hidden', !isActive);
+      });
+      Object.keys(tabs).forEach((key) => {
+        tabs[key].classList.toggle('active', state.activeView === key);
+      });
+    }
+
+    function renderAll() {
+      renderViews();
+      renderSidebarMoods();
+      renderStats();
+      renderTimelineFilters();
+      renderTimeline();
+      renderCalendar();
+    }
+
+    // =========================================================================
+    // 本の右ページへの直接筆記（Write / Edit）
+    // =========================================================================
+    function updateYtPreview() {
+      const url = document.getElementById('youtubeUrlInput').value;
+      const vid = extractYouTubeId(url);
+      const badge = document.getElementById('ytPreviewBadge');
+      const img = document.getElementById('ytPreviewImg');
+      if (vid) {
+        img.src = `https://img.youtube.com/vi/${vid}/mqdefault.jpg`;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    function renderWriteControls() {
+      const wGroup = document.getElementById('weatherSelectGroup');
+      wGroup.innerHTML = WEATHERS.map(
+        (w) => `
+          <button type="button" data-fw="${escapeHTML(w.id)}" class="choice-btn ${state.formWeather === w.id ? 'active' : ''}">
+            <span>${w.icon}</span>
+            <span>${escapeHTML(w.label)}</span>
+          </button>
+        `
+      ).join('');
+      wGroup.querySelectorAll('[data-fw]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.formWeather = btn.getAttribute('data-fw');
+          renderWriteControls();
+        });
+      });
+
+      const mGroup = document.getElementById('moodSelectGroup');
+      mGroup.innerHTML = MOODS.map((m) => {
+        const active = state.formMood === m.id;
+        return `
+          <button type="button" data-fm="${escapeHTML(m.id)}" class="mood-pill ${active ? 'active' : ''}">
+            <span class="dot" style="background-color: ${active ? '#FCF8EE' : m.color};"></span>
+            <span>${escapeHTML(m.label)}</span>
+          </button>
+        `;
+      }).join('');
+      mGroup.querySelectorAll('[data-fm]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.formMood = btn.getAttribute('data-fm');
+          renderWriteControls();
+          playMoodTone(state.formMood);
+        });
+      });
+
+      const tGroup = document.getElementById('tagSelectGroup');
+      tGroup.innerHTML = PRESET_TAGS.map((tag) => {
+        const active = state.formSelectedTags.includes(tag);
+        return `
+          <button type="button" data-ftag="${escapeHTML(tag)}" class="tag-select-chip ${active ? 'active' : ''}">
+            #${escapeHTML(tag)}
+          </button>
+        `;
+      }).join('');
+      tGroup.querySelectorAll('[data-ftag]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const tag = btn.getAttribute('data-ftag');
+          if (state.formSelectedTags.includes(tag)) {
+            state.formSelectedTags = state.formSelectedTags.filter((x) => x !== tag);
+          } else {
+            state.formSelectedTags.push(tag);
+          }
+          renderWriteControls();
+        });
+      });
+    }
+
+    function openDiaryWritePage({ editId = null, defaultDate = null } = {}) {
+      if (state.activeView !== 'write') {
+        state.returnView = state.activeView;
+      }
+      document.getElementById('formMessage').classList.add('hidden');
+      state.editingEntryId = editId;
+
+      if (editId) {
+        const entry = state.entries.find((e) => e.id === editId);
+        if (!entry) return;
+        document.getElementById('modalTitle').textContent = 'このページを書き直す';
+        document.getElementById('entryIdInput').value = entry.id;
+        document.getElementById('entryDateInput').value = entry.date;
+        document.getElementById('youtubeUrlInput').value = entry.track?.youtubeUrl || '';
+        document.getElementById('songTitleInput').value = entry.track?.title || '';
+        document.getElementById('artistInput').value = entry.track?.artist || '';
+        document.getElementById('diaryNoteInput').value = entry.note || '';
+
+        state.formWeather = entry.weather || WEATHERS[0].id;
+        state.formMood = entry.mood || MOODS[0].id;
+
+        const presetTags = (entry.tags || []).filter((t) => PRESET_TAGS.includes(t));
+        const customTags = (entry.tags || []).filter((t) => !PRESET_TAGS.includes(t));
+        state.formSelectedTags = presetTags;
+        document.getElementById('customTagsInput').value = customTags.join(', ');
+      } else {
+        document.getElementById('modalTitle').textContent = '今日のサウンド日記を綴る';
+        document.getElementById('entryIdInput').value = '';
+        document.getElementById('entryDateInput').value = defaultDate || formatDateISO(new Date());
+        document.getElementById('youtubeUrlInput').value = '';
+        document.getElementById('songTitleInput').value = '';
+        document.getElementById('artistInput').value = '';
+        document.getElementById('customTagsInput').value = '';
+        document.getElementById('diaryNoteInput').value = '';
+        state.formWeather = WEATHERS[0].id;
+        state.formMood = MOODS[0].id;
+        state.formSelectedTags = [];
+      }
+
+      updateYtPreview();
+      renderWriteControls();
+      state.activeView = 'write';
+      renderViews();
+      document.getElementById('songTitleInput').focus();
+    }
+
+    function closeDiaryWritePage() {
+      state.editingEntryId = null;
+      state.activeView = state.returnView || 'stats';
+      renderAll();
+    }
+
+    function handleFormSubmit(e) {
+      e.preventDefault();
+      const dateVal = document.getElementById('entryDateInput').value;
+      const youtubeUrlVal = document.getElementById('youtubeUrlInput').value.trim();
+      const titleVal = document.getElementById('songTitleInput').value.trim();
+      const artistVal = document.getElementById('artistInput').value.trim();
+      const customTagsRaw = document.getElementById('customTagsInput').value;
+      const noteVal = document.getElementById('diaryNoteInput').value.trim();
+      const errEl = document.getElementById('formMessage');
+
+      if (!dateVal || !titleVal) {
+        errEl.textContent = '日付と曲名は必須です。曲名を入力してください。';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      const customTags = customTagsRaw
+        .split(/[,、\s　]+/)
+        .map((t) => t.replace(/^#/, '').trim())
+        .filter(Boolean);
+      const mergedTags = Array.from(new Set([...state.formSelectedTags, ...customTags])).slice(0, 8);
+
+      const ytId = extractYouTubeId(youtubeUrlVal);
+      const trackObj = {
+        id: ytId ? `yt-${ytId}` : `custom-${Date.now()}`,
+        title: titleVal,
+        artist: artistVal,
+        youtubeUrl: youtubeUrlVal,
+        youtubeVideoId: ytId,
+        albumArt: ytId ? `https://img.youtube.com/vi/${ytId}/mqdefault.jpg` : null,
+        previewUrl: null,
+        source: youtubeUrlVal ? 'youtube' : 'custom',
+      };
+
+      if (state.editingEntryId) {
+        const idx = state.entries.findIndex((x) => x.id === state.editingEntryId);
+        if (idx !== -1) {
+          state.entries[idx] = {
+            ...state.entries[idx],
+            date: dateVal,
+            weather: state.formWeather,
+            mood: state.formMood,
+            track: trackObj,
+            tags: mergedTags,
+            note: noteVal,
+            updatedAt: Date.now(),
+          };
+          saveEntries();
+          state.editingEntryId = null;
+          state.activeView = 'timeline';
+          renderAll();
+          showToast('ページを書き直しました');
+          return;
+        }
+      }
+
+      state.entries.unshift({
+        id: `entry-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        date: dateVal,
+        weather: state.formWeather,
+        mood: state.formMood,
+        track: trackObj,
+        tags: mergedTags,
+        note: noteVal,
+        updatedAt: Date.now(),
+      });
+
+      saveEntries();
+      state.calendarSelectedDate = dateVal;
+      state.activeView = 'timeline';
+      renderAll();
+      playMoodTone(state.formMood);
+      showToast('新しいページを本に綴じました');
+    }
+
+    function bindEvents() {
+      document.getElementById('brandHomeBtn').addEventListener('click', () => {
+        state.activeView = 'stats';
+        renderAll();
+      });
+      document.getElementById('tabStats').addEventListener('click', () => {
+        state.activeView = 'stats';
+        renderAll();
+      });
+      document.getElementById('tabTimeline').addEventListener('click', () => {
+        state.activeView = 'timeline';
+        renderAll();
+      });
+      document.getElementById('tabCalendar').addEventListener('click', () => {
+        state.activeView = 'calendar';
+        renderAll();
+      });
+
+      document.getElementById('openWriteBtn').addEventListener('click', () => openDiaryWritePage());
+      document.getElementById('openWriteBtnMobile').addEventListener('click', () => openDiaryWritePage());
+      document.getElementById('emptyWriteBtn').addEventListener('click', () => openDiaryWritePage());
+      document.getElementById('calendarWriteBtn').addEventListener('click', () =>
+        openDiaryWritePage({ defaultDate: state.calendarSelectedDate })
+      );
+      document.getElementById('addForDateBtn').addEventListener('click', () =>
+        openDiaryWritePage({ defaultDate: state.timelineDateFilter })
+      );
+
+      document.getElementById('replayIntroBtn').addEventListener('click', playBookIntro);
+      document.getElementById('bookIntroOverlay').addEventListener('click', () => {
+        const overlay = document.getElementById('bookIntroOverlay');
+        overlay.classList.add('fade-out');
+        setTimeout(() => overlay.classList.add('hidden'), 500);
+      });
+
+      document.getElementById('searchInput').addEventListener('input', (e) => {
+        state.searchQuery = e.target.value;
+        renderTimelineFilters();
+        renderTimeline();
+      });
+      document.getElementById('weatherFilter').addEventListener('change', (e) => {
+        state.timelineWeatherFilter = e.target.value;
+        renderTimelineFilters();
+        renderTimeline();
+      });
+      document.getElementById('resetFiltersBtn').addEventListener('click', () => {
+        state.searchQuery = '';
+        state.timelineMoodFilter = 'ALL';
+        state.timelineWeatherFilter = 'ALL';
+        state.timelineTagFilter = null;
+        state.timelineTrackFilter = null;
+        state.timelineDateFilter = null;
+        document.getElementById('searchInput').value = '';
+        renderAll();
+      });
+      document.getElementById('clearSpecialFilterBtn').addEventListener('click', () => {
+        state.timelineTagFilter = null;
+        state.timelineTrackFilter = null;
+        state.timelineDateFilter = null;
+        renderAll();
+      });
+
+      document.getElementById('prevMonthBtn').addEventListener('click', () => {
+        state.calendarMonth -= 1;
+        if (state.calendarMonth < 0) {
+          state.calendarMonth = 11;
+          state.calendarYear -= 1;
+        }
+        renderCalendar();
+      });
+      document.getElementById('nextMonthBtn').addEventListener('click', () => {
+        state.calendarMonth += 1;
+        if (state.calendarMonth > 11) {
+          state.calendarMonth = 0;
+          state.calendarYear += 1;
+        }
+        renderCalendar();
+      });
+      document.getElementById('todayMonthBtn').addEventListener('click', () => {
+        const now = new Date();
+        state.calendarYear = now.getFullYear();
+        state.calendarMonth = now.getMonth();
+        state.calendarSelectedDate = formatDateISO(now);
+        renderCalendar();
+      });
+
+      document.getElementById('youtubeUrlInput').addEventListener('input', updateYtPreview);
+      document.getElementById('fetchYtMetaBtn').addEventListener('click', async () => {
+        const url = document.getElementById('youtubeUrlInput').value.trim();
+        if (!url) {
+          showToast('先にYouTubeのURLを入力してください');
+          return;
+        }
+        try {
+          const res = await fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(url)}&format=json`);
+          if (!res.ok) throw new Error('oEmbed failed');
+          const data = await res.json();
+          const titleEl = document.getElementById('songTitleInput');
+          const artistEl = document.getElementById('artistInput');
+          if (data.title && !titleEl.value.trim()) titleEl.value = data.title;
+          if (data.author_name && !artistEl.value.trim()) artistEl.value = data.author_name;
+          showToast('YouTubeから曲情報を取り込みました');
+        } catch (err) {
+          showToast('自動取得できませんでした。曲名・アーティスト名を手入力してください');
+        }
+      });
+
+      document.getElementById('previewMoodToneBtn').addEventListener('click', () => {
+        playMoodTone(state.formMood);
+      });
+      document.getElementById('closeModalBtn').addEventListener('click', closeDiaryWritePage);
+      document.getElementById('cancelModalBtn').addEventListener('click', closeDiaryWritePage);
+      document.getElementById('diaryForm').addEventListener('submit', handleFormSubmit);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      state.entries = loadEntries();
+      bindEvents();
+      renderAll();
+      playBookIntro();
+    });
+  </script>
+</body>
+
+</html>
